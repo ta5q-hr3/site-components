@@ -1,0 +1,117 @@
+@charset "UTF-8";
+
+// style for /stc/pages/links/pixel-invert.astro
+
+@use '../../styles/variables' as *;
+
+
+.demo-container {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 4rem 2rem 6rem;
+
+  @include sp {
+    padding: 2.5rem 1.25rem 4rem;
+  }
+}
+
+.demo-header {
+  margin-bottom: 3.5rem;
+  border-bottom: 1.5px solid $color-dark;
+  padding-bottom: 2rem;
+
+  .category-tag {
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 0.25rem 0.6rem;
+    border: 1px solid $color-dark;
+    margin-bottom: 1rem;
+  }
+
+  h1 {
+    font-size: 2.25rem;
+    line-height: 1.25;
+    margin-bottom: 0.75rem;
+
+    @include sp {
+      font-size: 1.65rem;
+    }
+  }
+
+  .lead {
+    font-size: 1rem;
+    opacity: 0.85;
+  }
+}// .demo-header
+
+.showcase-section {
+  margin-bottom: 3.5rem;
+
+  h2 {
+    font-size: 1.15rem;
+    margin-bottom: 1.25rem;
+    letter-spacing: 0.04em;
+  }
+}
+
+.showcase-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1.5rem;
+}
+
+.specimen-card {
+  display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  background-color: $color-bright;
+  border: 1.5px solid $color-dark;
+  padding: 2.25rem 1.5rem;
+  gap: 1.25rem;
+
+  &.is-dark-surface {
+    background-color: $color-dark;
+    color: $color-bright;
+  }
+
+  .specimen-meta {
+    font-size: 0.8rem;
+    opacity: 0.75;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+}
+
+.usage-context {
+  display: flex;
+    align-items: center;
+    justify-content: space-between;
+  border: 1.5px solid $color-dark;
+  padding: 2.5rem;
+  gap: 2rem;
+
+  @include sp {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 1.75rem;
+  }
+
+  .context-copy {
+    max-width: 540px;
+
+    h3 {
+      font-size: 1.35rem;
+      margin-bottom: 0.5rem;
+    }
+
+    p {
+      font-size: 0.95rem;
+      opacity: 0.85;
+    }
+  }
+}
+
+

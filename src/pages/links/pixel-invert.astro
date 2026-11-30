@@ -1,0 +1,81 @@
+---
+/**
+ * カーソルホバーすると、ピクセルがランダムにスタッガーで明暗反転するボタンのデモ
+ * - CSS Grid によるピクセル分割: コンポーネントの Props（cols, rows）に応じてピクセルセルを生成します。
+ * - 各セルにランダムな遅延時間（--delay）をインラインスタイルで付与し、 CSS の transition に var(--delay) を指定することで、JavaScript でホバーイベントを監視しなくても、CSS だけでランダムに明暗反転演出を実行します。
+ * - テキストと枠線にもタイミングを合わせたトランジションを設定。$color-bright と $color-dark の2色で反転
+ * - 
+ * 
+ */
+
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import PixelInvertLink from '@/components/PixelInvertLink.astro';
+import '@/styles/links/pixel-invert.scss';
+---
+
+<BaseLayout title={'Pixel Invert Link'} showBackLink={true}>
+
+<div class="demo-container">
+
+<header class="demo-header">
+  <span class="category-tag">Links / 01</span>
+  <h1>Pixel Invert Link</h1>
+  <p class="lead">カーソルホバーすると、ピクセルがランダムにスタッガーで明暗反転するボタン。グリッド分割されたピクセルを遅延させた明暗反転アニメーションさせます。</p>
+</header>
+
+<section class="showcase-section">
+  <h2>Variation & Grid Density</h2>
+  <div class="showcase-grid">
+    <div class="specimen-card">
+      <PixelInvertLink href="#specimen-1" label="VIEW ARCHIVE" />
+      <span class="specimen-meta">default (12x4 / 280ms)</span>
+    </div>
+    <div class="specimen-card">
+      <PixelInvertLink
+        href="#specimen-2"
+        label="EXPLORE WORKS"
+        cols={20}
+        rows={6}
+        maxDelayMs={360}
+      />
+      <span class="specimen-meta">fine grid (20x6 / 360ms)</span>
+    </div>
+    <div class="specimen-card">
+      <PixelInvertLink 
+        href="#specimen-3"
+        label="ENTER EXHIBITION"
+        variant="inverted"
+      />
+      <span class="specimen-meta">inverted surface (12x4)</span>
+    </div>
+  </div><!-- .showcase-grid -->
+</section><!-- .showcase-section -->
+
+<section class="showcase-section">
+  <h2>Context Usage Example</h2>
+    <article class="usage-context" id="specimen-1">
+      <div class="context-copy">
+        <h3>2026 Autumn Design Catalogue</h3>
+        <p>
+          UIコンポーネントやタイポグラフィ実験のアーカイブを公開しています。各コンポーネントの挙動や実装コードの詳細はインデックスページから確認できます。
+        </p>
+      </div>
+      <PixelInvertLink
+        href="/"
+        label="BACK TO INDEX →"
+        cols={16}
+        rows={5}
+      />
+    </article>
+</section><!-- .showcase-section -->
+
+
+
+</div><!-- .demo-container -->
+
+
+
+
+</BaseLayout>
+
+

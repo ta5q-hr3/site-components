@@ -1,0 +1,77 @@
+---
+
+interface Props {
+	title: string;
+	showBackLink?: boolean;
+}
+
+const { title, showBackLink = true } = Astro.props;
+
+---
+<!doctype html>
+<html lang="ja">
+
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="icon" href="/favicon.ico" />
+<title>Site Components</title>
+</head>
+
+<body>
+
+{showBackLink && (
+	<header class="baseLayout-header">
+		<a href="/" class="back-link">← Back to Index</a>
+	</header>
+)}
+
+<main>
+	<slot />
+</main>
+
+</body>
+
+</html>
+
+<style lang="scss" is:global>
+@use "../styles/variables" as *;
+
+*, *::before, *::after {
+	box-sizing: border-box;
+	margin: 0;
+	padding: 0;
+}
+
+html,
+body {
+	margin: 0;
+	min-width: 100%;
+	min-height: 100%;
+}
+
+body {
+	background-color: $color-bg;
+	color: $color-dark;
+}
+
+
+.baseLayout-header {
+	padding: 1rem 2rem;
+	border-bottom: 1px solid rgba( $color-dark, 0.2);
+
+	@include sp {
+		padding: 0.75rem 1rem;
+	}
+
+}
+
+.back-link {
+	color: $color-dark;
+	font-weight: 700;
+	font-size: 0.9rem;
+	text-decoration: none;
+}
+
+</style>

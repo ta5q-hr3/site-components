@@ -1,0 +1,115 @@
+---
+// カーソルホバーすると、ピクセルがランダムにスタッガーで明暗反転するボタン
+
+interface Props {
+  href: string;   //遷移先
+  label: string;  //ボタンラベル
+  cols?: number;  //横方向分割数
+  rows?: number;  //縦方向分割数
+  maxDelayMs?: number; //演出開始時間差
+  variant?: 'default' | 'inverted';
+}
+// デフォルト設定オブジェクト
+const {
+  href,
+  label,
+  cols =12,
+  rows =4,
+  maxDelayMs =220,
+  variant ='default',
+} = Astro.props;
+// セル数の算出と配列化
+const totalCells = cols * rows;
+const cells = Array.from( {length: totalCells}, () => ({
+  delay: Math.floor( Math.random() * maxDelayMs ),
+}));
+
+---
+
+<a 
+  href={href} 
+  class:list={['pixel-invert-link', `is-${variant}`]}
+  style={`--cols: ${cols}; --rows: ${rows};`}
+>
+  <span class="pixel-grid" aria-hidden="true">
+    {cells.map( (cell) => (
+        <span class="pixel-cell" style={`--delay: ${cell.delay}ms;`} />
+      )
+    )}
+  </span>
+  <span class="label-text">{label}</span>
+</a>
+
+<style lang="scss">
+@use '../styles/variables' as *;
+
+.pixel-invert-link {
+  display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  position: relative;
+  border: 1.5px solid $color-dark;
+  background-color: $color-bright;
+  color: $color-dark;
+  cursor: pointer;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 1rem 2.25rem;
+  overflow: hidden;
+  text-decoration: none;
+  transition: color 0.15s ease 0.12s;
+
+  &.is-inverted {
+    border-color: $color-bright;
+    background-color: $color-dark;
+    color: $color-bright;
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: $color-bright;
+
+    &.is-inverted {
+      color: $color-dark;
+    }
+
+    .pixel-cell {
+      opacity: 1;
+    }
+  }
+
+  @include sp {
+    padding: 0.85rem 1.75rem;
+    font-size: 0.95rem;
+  }
+
+}// .pixel-invert-link
+
+.pixel-grid {
+  position: absolute;
+  inset: -1px;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  grid-template-rows: repeat(var(--rows), 1fr);
+  pointer-events: none;
+}
+
+.pixel-cell {
+  background-color: $color-dark;
+  opacity: 0;
+  transition: opacity 0.04s steps(1) var(--delay);
+
+  .is-inverted & {
+    background-color: $color-bright;
+  }
+}
+
+.label-text {
+  position: relative;
+  z-index: 1;
+}
+</style>
+
+
+
+
