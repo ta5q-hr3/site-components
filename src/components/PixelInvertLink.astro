@@ -1,13 +1,16 @@
 ---
 // カーソルホバーすると、ピクセルがランダムにスタッガーで明暗反転するボタン
+// ① ピクセルごとの遅延値（ミリ秒）を生成する Math.random() * delay value
+// ② CSSカスタムプロパティ（--delay）へ遅延の値を受け渡し
+// ③ transition の delay と steps(1) による段階的反転を適用する
 
 interface Props {
   href: string;   //遷移先
   label: string;  //ボタンラベル
-  cols?: number;  //横方向分割数
-  rows?: number;  //縦方向分割数
-  maxDelayMs?: number; //演出開始時間差
-  variant?: 'default' | 'inverted';
+  cols?: number;  //横方向ピクセル分割数
+  rows?: number;  //縦方向ピクセル分割数
+  maxDelayMs?: number; //ピクセル反転演出のdelay上限値(ms)。数値が大きいほど演出終了タイミングが伸びます
+  variant?: 'default' | 'inverted'; // 背景色の明暗設定 初期値
 }
 // デフォルト設定オブジェクト
 const {
@@ -20,19 +23,27 @@ const {
 } = Astro.props;
 // セル数の算出と配列化
 const totalCells = cols * rows;
+// CSS transitionでスタッガーさせるピクセルの配列
+//  Astroのビルド時（またはSSR時）に、各ピクセルへランダムな個別の遅延時間（0 〜 maxDelayMs - 1 の整数ms）を割り当てる。
+//  規定の遅延値をHTML側に埋め込み、CSSで値に沿った演出を適用する
+//  ※ 静的サイト生成(SSG)の場合はビルド時の乱数が固定されるため、ビルドごとにパターンが変わります。
 const cells = Array.from( {length: totalCells}, () => ({
+  // ピクセルごとに適用する遅延時間の設定値をMath.random()を使用して算出し、不揃いな設定値を割り当てます
   delay: Math.floor( Math.random() * maxDelayMs ),
 }));
 
 ---
 
+<!-- CSS変数でグリッド分割数を適用する -->
 <a 
   href={href} 
   class:list={['pixel-invert-link', `is-${variant}`]}
   style={`--cols: ${cols}; --rows: ${rows};`}
 >
+  <!-- アニメーションするピクセルエレメント  cellsの数だけ<span>ピクセルを敷き詰める -->
   <span class="pixel-grid" aria-hidden="true">
     {cells.map( (cell) => (
+        // 各ピクセル固有の遅延時間設定値をCSS変数 --delay として、個別に変数を与える → transition-delayプロパティに適用すると、cellそれぞれで異なる値を持つのでスタッガー表現になる
         <span class="pixel-cell" style={`--delay: ${cell.delay}ms;`} />
       )
     )}
@@ -57,6 +68,7 @@ const cells = Array.from( {length: totalCells}, () => ({
   padding: 1rem 2.25rem;
   overflow: hidden;
   text-decoration: none;
+  // ピクセル反転の終了間際に文字色の切り替え delay 0.1Xs
   transition: color 0.15s ease 0.12s;
 
   &.is-inverted {
@@ -66,7 +78,7 @@ const cells = Array.from( {length: totalCells}, () => ({
   }
 
   &:hover,
-  &:focus-visible {
+  &:focus-visible { // キーボード操作時にも対応
     color: $color-bright;
 
     &.is-inverted {
@@ -86,18 +98,20 @@ const cells = Array.from( {length: totalCells}, () => ({
 }// .pixel-invert-link
 
 .pixel-grid {
-  position: absolute;
-  inset: -1px;
   display: grid;
-  grid-template-columns: repeat(var(--cols), 1fr);
-  grid-template-rows: repeat(var(--rows), 1fr);
+    grid-template-columns: repeat(var(--cols), 1fr); // 指定数が縦横に敷き詰められるように配置
+    grid-template-rows: repeat(var(--rows), 1fr);
+  position: absolute;
+  inset: -1px;// 1px外側まで拡張...hairline描画の防止
   pointer-events: none;
 }
 
 .pixel-cell {
   background-color: $color-dark;
-  opacity: 0;
+  opacity: 0;// カーソルホバーしない時は背景を透過
   transition: opacity 0.04s steps(1) var(--delay);
+  // タイミング関数 step(1)...transitonの補完(フェード)なし → 瞬時に切り替え
+  // var(--delay) ... cell ごとにランダム生成した遅延時間を設定
 
   .is-inverted & {
     background-color: $color-bright;
@@ -109,7 +123,3 @@ const cells = Array.from( {length: totalCells}, () => ({
   z-index: 1;
 }
 </style>
-
-
-
-
