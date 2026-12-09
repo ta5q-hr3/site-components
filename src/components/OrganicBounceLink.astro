@@ -1,0 +1,353 @@
+---
+/**
+指定したラベル(テキスト)をGSAPを使用してアニメーションさせます。
+ため → 跳ね上がり → 着地 → ゆれ戻し(屈伸) の順に動きます。 
+
+時間差・高さ・傾き・潰れ具合・着地後のはずみ有無 をアニメーションのたびにランダムに行います。
+
+初回実行(カーソルホバー)後は 一定の間隔でアニメーションします
+(デフォルト 8秒間隔)
+
+※ タッチ操作には今のところ未対応
+
+[Props]
+  repeatFor()   :number 演出開始~終了までの間隔 秒
+  repeatEvery() :number 演出~演出までのインターバル
+  intensity()   :number アニメーションのバウンドの強さ
+
+[Style]
+  --obl-color :文字色指定
+  --obl-underline :下線色指定
+  ※ コンポーネント読み込み側のページからスタイルを適用しずらいです
+    <a>の中にテキスト以外の要素を入れると、文字分割せずにリンク全体を1つの塊扱いします
+*/
+
+import type { HTMLAttributes } from "astro/types";
+// type HTMLAttributes <a> の href を オミット(削除)。 以下のプロパティを追加定義
+//interface Props extends Omit<HTMLAttributes<'a'>, 'href'> {
+interface Props extends HTMLAttributes<'a'> {
+  href: string;       // リンク先  *属性を必須化*
+  repeatFor?: number; // 演出開始~終了までの間隔 秒
+  repeatEvery?: number; // 演出~演出までのインターバル
+  intensity?: number;   // アニメーションのバウンドの強さ
+}
+
+const {
+  href,
+  repeatFor = 20,
+  repeatEvery = 8,
+  intensity = 1,
+  class: className,
+  ...attrs
+ } = Astro.props;
+
+---
+
+<!-- slotの前後にスペースや改行があると不安定な動作になるので注意 -->
+<a
+  {...attrs}
+  href={href}
+  class:list={['obl', className]}
+  data-organic-bounce
+  data-repeat-for={repeatFor}
+  data-repeat-every={repeatEvery}
+  data-intensity={intensity}
+><slot /></a>
+
+
+<style lang="scss">
+//@use "@/styles/variables" as *;
+@use "../styles/variables" as *;
+
+:root {
+  --obl-color: $color-bright;//文字色
+  --obl-underline: 0.25em;//下線の太さ
+}
+.obl {
+  color: var( --obl-color, currentcolor);// 変数カラーが適用できない時は親要素の指定を継承
+  text-decoration: none;
+
+  padding-block-end: 0.12em;
+  // 文字が inline-block に分割されると text-decoration が効かないため、背景で下線を描く
+  background: linear-gradient(currentcolor, currentcolor) no-repeat 0 100% / 100%
+    var( --obl-underline, 0.07em);
+
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 0.2em;
+    border-radius: 2px;
+  }
+  // スコープ外の要素へスタイル指定 ... 文字を分割した要素はスクリプトの実行時に生成されるので、コンポーネントスコープから外れるため、ここでは:globalを使用して指定
+  :global(.obl__word) {
+    display: inline-block;
+    white-space: nowrap;// 単語の途中での折り返しを抑制
+  }
+  :global(.obl__char) {
+    display: inline-block;// transformを適用させる
+    white-space: pre;// 自動折り返しを抑制
+  }
+
+}// .obl
+
+</style>
+
+<script>
+import { gsap } from "gsap";
+
+const SELECTOR = 'a[data-organic-bounce]';
+const reduceMotion = window.matchMedia( '(prefers-reduce-motion: reduce)' );
+
+// アニメーションランダム係数の作成
+const rand = (min:number, max:number): number => min + Math.random() * (max-min);
+const num = (value: string | undefined, fallback: number): number => {
+  const n = Number(value);
+  return value !== undefined && value !== '' && Number.isFinite(n) ? n : fallback;
+};
+
+
+const locale = document.documentElement.lang || undefined;
+const hasSegmenter = typeof Intl.Segmenter === 'function';
+const wordSegmenter = hasSegmenter ? new Intl.Segmenter( locale, { granularity: 'word'}) : null;
+const graphemeSegmenter = hasSegmenter ? new Intl.Segmenter( locale, { granularity: 'grapheme'}) : null;
+
+const toWords = (text: string): string[] => wordSegmenter
+  ? Array.from( wordSegmenter.segment(text), (s) => s.segment)
+  : text.split(/(\s+)/).filter(Boolean);
+
+const toGraphemes = (text: string): string[] => graphemeSegmenter
+  ? Array.from(graphemeSegmenter.segment(text), (s) => s.segment)
+  : Array.from(text);
+
+
+/******************
+ * Class Design
+ ******************/
+class OrganicBounce {
+
+private readonly el: HTMLAnchorElement;
+private readonly targets: HTMLElement[];
+private readonly repeatFor: number;// ms
+private readonly repeatEvery: number;// ms
+private readonly intensity: number;
+private readonly timers = new Set<number>();
+private timelines: gsap.core.Timeline[] = [];
+private active = false;
+
+// Utility Methods ================================
+// method: テキストを 単語 > 文字 の入れ子に分割する -----
+private split(): HTMLElement[] {
+  const el = this.el;
+  const text = (el.textContent ?? '').trim();
+  // テキスト以外の要素(アイコンなど)を含む場合は分割しない → リンク全体を1つの塊として判定する
+  if (el.childElementCount > 0 || text === '') {
+    el.style.display = 'inline-block';
+    return [el];
+  }
+  // reader向け属性付与
+  if ( !el.hasAttribute('aria-label') ) el.setAttribute('aria-label', text);
+  const fragment = document.createDocumentFragment();
+  const chars: HTMLElement[] = [];
+  // 分割結果のHTMLElementの生成
+  for ( const word of toWords(text) ) {
+    if (/^\s+$/.test(word)) {
+      fragment.append(' ');
+      continue;
+    }
+    const wordEl = document.createElement('span');
+    wordEl.className = 'obl__word';
+    wordEl.setAttribute( 'aria-hidden', 'true');
+    // 文字ごとの要素生成
+    for ( const grapheme of toGraphemes(word) ) {
+      const charEl = document.createElement('span');
+      charEl.className = 'obl__char';
+      charEl.textContent = grapheme;
+      wordEl.append(charEl);
+      chars.push(charEl);
+    }// for
+
+    fragment.append(wordEl);
+  }// for
+
+  el.replaceChildren(fragment);
+  return chars;
+}// split()
+// method: 単発の演出実行 --------------------------
+private play(): void {
+  if ( reduceMotion.matches || !this.el.isConnected ) return;// モーション実行にブラウザ側から制限がないか検証
+  const fontSize = parseFloat( getComputedStyle(this.el).fontSize ) || 16;
+  const count = this.targets.length;
+  const origin = Math.floor( rand(0, count) );// 波の起点 文字
+  const step = rand( 0.025, 0.07 );// 文字ごとの時間差
+  const energy = rand( 0.8, 1.25 ) * this.intensity;// intensityを使用した演出強度値
+  const side = Math.random() < 0.5 ? -1 : 1;// 傾きの偏り
+
+  this.timelines.forEach( (tl) => tl.kill() );// タイムライン kill
+  gsap.set( this.targets, { clearProps: 'transform' });
+  this.timelines = this.targets.map(
+    (target, i) => {
+      const dist = Math.abs( i - origin );
+      const falloff = 1 / (1 + dist * 0.08);// 起点から離れるほど弱まる
+      const amp = fontSize * rand( 0.28, 0.55 ) * energy * falloff;
+      const squash = rand(0.1, 0.2) * Math.min(energy, 1.5);
+      const lean = side * rand(-3, 11) * energy;
+      const hop = Math.random() < 0.6 ? rand(0.2, 0.35) : 0;// 2回目以降の弾み強度
+      const tl = gsap.timeline({
+        delay: dist * step * rand(0.75, 1.25),
+        defaults: { transformOrigin: '50% 100%'},
+        onComplete: () => {
+          gsap.set( target, { clearProps: 'transform' });
+        },
+      });
+      tl.to(
+        // ため(つぶれ)
+        target, {
+          scaleX: 1 + squash,
+          scaleY: 1 - squash,
+          duration: rand(0.09, 0.15),
+          ease: 'power2.out',
+        }
+      ).to(
+        // ジャンプモーション(伸び)
+        target, {
+          y: -amp,
+          scaleX: 1 - squash * 0.5,
+          scaleY: 1 + squash * 0.8,
+          rotation: lean,
+          duration: rand(0.2, 0.3),
+          ease: 'power1.out',
+        }
+      ).to(
+        // 落下 → 着地(つぶれ)
+        target, {
+          y:0,
+          scaleX: 1 + squash * 0.9,
+          scaleY: 1 - squash * 0.9,
+          rotation: -lean * 0.4,
+          duration: rand(0.16, 0.24),
+          ease: 'power2.in',
+        }
+      ).addLabel(
+        'land'
+      ).to(
+        // 着地後の揺れ戻し
+        target, {
+          scaleX:1,
+          scaleY:1,
+          rotation:0,
+          duration:rand(0.7, 1.1),
+          ease: `elastic.out(1, ${rand(0.25, 0.45).toFixed(2)})`,
+        },
+        'land',
+      );// tl  gsap.timeline()
+      if (hop > 0) {
+        tl.to(
+          target, {
+            y:-amp * hop,
+            duration:0.14,
+            ease:'power2.out'
+          }, 'land'
+        ).to(
+          target, {
+            y:0,
+            duration:0.16,
+            ease: 'power2.in'
+          }, 'land+=0.14',
+        );
+      }
+      return tl;
+    }// (target, i) => {
+  );// map
+}// play()
+
+// method: 演出終了後 タイマーリセット ------------------
+private later( fn: () => void, ms: number): void {
+  const id = window.setTimeout( () => {
+    this.timers.delete(id);
+    fn();
+  }, ms);
+  this.timers.add(id);
+}
+
+// method: 演出開始(トリガー) ------------------------
+private start(): void {
+  if (this.active) return;
+  this.active = true;
+  this.play();
+  for ( let t = this.repeatEvery; t < this.repeatFor; t+= this.repeatEvery ) {
+    this.later( () => this.play(), t );
+  }
+  this.later( () => {
+    this.active = false;
+  }, this.repeatFor);
+}
+
+// method: カーソルが重なったとき ----------------------
+private readonly onPointerEnter = (event: PointerEvent): void => {
+  // タッチ操作での演出抑制
+  if (event.pointerType === 'touch') return;
+  this.start();
+}
+
+// method: フォーカスがあたったとき ---------------------
+private readonly onFocus = (): void => {
+  // キーボード操作時に演出開始
+  if ( this.el.matches(':focus-visible') ) this.start();
+}
+
+// method: ページ離脱・処理リソース解放 ------------------
+destroy(): void {
+  this.el.removeEventListener( 'pointerenter', this.onPointerEnter );
+  this.el.removeEventListener( 'focus', this.onFocus );
+  this.timers.forEach( (id) => window.clearTimeout(id) );
+  this.timers.clear();
+  this.timelines.forEach( (tl) => tl.kill() );
+  this.timelines = [];
+  this.active = false;
+}
+
+
+// Constructor ================================
+constructor( el: HTMLAnchorElement ) {
+  this.el = el;
+  this.repeatFor = Math.max( 0, num(el.dataset.repeatFor, 20) ) * 1000;
+  this.repeatEvery = Math.max( 0.5, num(el.dataset.repeatEvery, 8) ) * 1000;
+  this.intensity = Math.max( 0, num(el.dataset.intensity, 1) );
+  this.targets = this.split();
+
+  el.addEventListener( 'pointerenter', this.onPointerEnter );
+  el.addEventListener( 'focus', this.onFocus );
+}
+
+
+}//class OrganicBounce ----------
+
+
+
+
+// 初期化 =======================================
+// View Transitions(<ClientRouter />)の導入を考慮
+// astro:page-load ...再度初期化
+// astro:before-swap ...destroy
+//   View Transitionがない場合はイベント発火させず init()のみを実行させる
+const instances = new Set<OrganicBounce>();
+
+const init = (): void => {
+  document.querySelectorAll<HTMLAnchorElement>(SELECTOR).forEach(
+    (el) => {
+      if (el.dataset.oblReady) return;// 二重初期化を防止
+      el.dataset.oblReady = 'true';
+      instances.add( new OrganicBounce(el) );
+    }
+  );
+};// init()
+
+const destroyAll = (): void => {
+  instances.forEach( (instance) => instance.destroy() );
+  instances.clear();
+};
+
+init();
+document.addEventListener('astro:page-load', init);
+document.addEventListener('astro:before-swap', destroyAll);
+
+</script>
