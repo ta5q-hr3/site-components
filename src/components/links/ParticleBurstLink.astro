@@ -1,0 +1,134 @@
+---
+/**
+ *** Prticle Burst Link ***
+  クリック / タップ するとパーティクルが飛び散ります。
+  - クリック / タップ時にパーティクルを生成 (と演出後の生成内容破棄)
+  - 飛散アメーションを実行
+  - 画面遷移までのタイミングの調整
+*/
+
+import "@/styles/links/particle-burst.scss";
+
+interface Props {
+  href: string;
+  label: string;
+  shape?: 'circle' | 'square' | 'triangle';// 形状
+  particleCount?: number;// パーティクルの数
+  spreadPx?: number;// パーティクルの飛散範囲(px)
+  variant?: 'default' | 'inverted';// リンクの明暗設定
+}
+
+const {
+  href,
+  label,
+  shape ='square',
+  particleCount = 23,
+  spreadPx = 96,
+  variant = 'default',
+} = Astro.props;
+
+// ページ訪問の都度異なるパーティクル数で演出する 調整値
+// particleCount と adjustValue の間のランダムな整数をパーティクル数に設定する
+//  * particleCount未満、adjustValue以上の数になる
+const adjustValue = Math.floor( 22 / 2);
+
+---
+
+<!--
+  data-*="..." を使用して AstroコンポーネントのPropsをJSへ渡す
+ -->
+<a
+  href={href}
+  class:list={['particle-burst-link', `is-{variant}`]}
+  data-particle-burst
+  data-shape={shape}
+  data-count={ Math.floor( Math.random() * (particleCount - adjustValue) + adjustValue ) }
+  data-spread={spreadPx}
+>
+<span class="label-text">{label}</span>
+</a>
+
+
+<script>
+import ParticleBurst from "@/pages/links/particle-burst.astro";
+
+type ShapeType = 'circle' | 'square' | 'triangle';
+
+/**
+ * Main Function
+ * ターゲット要素各々に クリック/タップイベントをバインドする
+ * param link : HTMLAnochorElement ... <a>タグを対象にコンポーネント運用します
+ */
+function initPtaticleBurstLink( link: HTMLAnchorElement ) {
+
+// Astroのページ遷移や再実行時にコンポーネントの二重登録を防止
+// 該当data属性が'true'の場合は再読み込みと判断
+if (link.dataset.burstBound === 'true') return;
+link.dataset.burstBound = 'true';
+
+// パーティクルのプロパティ取得
+//  data-particle-burst data-shape  data-count  data-spread
+const shape =(link.dataset.shape as ShapeType) || 'square';
+const count = Number( link.dataset.count || 23 );
+const spread = Number( link.dataset.spread || 96 );
+
+link.addEventListener( 'pointerdown', (event: PointerEvent) => {
+  // リンク(画面遷移)用途のアクション以外を無視する
+  if (  event.button !== 0 && event.pointerType === 'mouse') return;
+
+  const rect = link.getBoundingClientRect();
+  // ポインター座標がない(キーボードなどのReturn)場合は中央を基準にする
+  const originX = event.clientX > 0 ? event.clientX - rect.left : rect.width / 2;
+  const originY = event.clientY > 0 ? event.clientY - rect.top : rect.height /2;
+  // パーティクルの生成
+  for ( let i = 0; i < count; i++ ) {
+    const particle = document.createElement('span');
+    particle.className = `burst-particle is-${shape}`;
+    particle.setAttribute('aria-hidden', 'true');
+
+    // 360全方位拡散
+    const baseAngle = (Math.PI * 2 * i) / count;
+    const jitterAngle = (Math.random() - 0.5) * 0.45;
+    const angle = baseAngle + jitterAngle;
+
+    // 飛距離・サイズ・回転のばらつき生成
+    const distance = spread * (0.45 + Math.random() * 0.65);
+    const tx = Math.cos(angle) * distance;
+    const ty = Math.sin(angle) * distance;
+    const size = Math.round( 6 + Math.random() * 8 );
+    const rotateDeg = Math.round( ( Math.random() - 0.5 ) * 360);// 回転数 360x deg
+    const durationMs = Math.round( 460 + Math.random() * 240 );// 演出時間 ms
+
+    particle.style.left = `${originX}px`;// x(横方向)初期位置
+    particle.style.top = `${originY}px`;// y(縦方向)初期位置
+    particle.style.setProperty( '--size', `${size}px` );// 要素サイズ  変数定義
+    particle.style.setProperty( '--tx', `${tx.toFixed(1)}px` );// x軸移動方向  変数定義
+    particle.style.setProperty( '--ty', `${ty.toFixed(1)}px` );// y軸移動方向  変数定義
+    particle.style.setProperty( '--rot', `${rotateDeg}deg` );// 回転角度  変数定義
+    particle.style.setProperty( '--duration', `${durationMs}ms` );// 演出時間  変数定義
+
+    link.appendChild( particle );
+
+    // アニメーション完了後にDOMから削除 (連打時の順番待ち防止)
+    window.setTimeout( () => {
+      particle.remove();
+    }, durationMs + 60);
+
+  }// for
+
+});// link.addEventListener
+
+}// initPtaticleBurstLink()
+
+/* ****
+data-particle-burst を付与した<a>に適用 
+**** */
+function setupAllLinks() {
+  document.querySelectorAll<HTMLAnchorElement>('a[data-particle-burst]').forEach(initPtaticleBurstLink);
+}
+setupAllLinks();
+
+
+document.addEventListener( 'astro:page-load', setupAllLinks );
+
+</script>

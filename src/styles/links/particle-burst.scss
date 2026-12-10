@@ -1,0 +1,103 @@
+@charset "UTF-8";
+
+@use '@/styles/variables' as *;
+
+/*
+Particle Shape
+shape: 'circle' | 'square' | 'triangle'
+circle ... boreder-radius: 50%;
+square ... just simple rectangle
+triangle ... clip-path: plygon();
+*/
+
+
+.particle-burst-link {
+    display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    position: relative;
+
+    padding: 1rem 2.25rem;
+    border: 1.5px solid $color-dark;
+    background-color: $color-dark;
+    cursor: pointer;
+    color: $color-bright;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-decoration: none;
+    //パーティクルがボタンエリア外へ飛ぶように overflow: visible
+    overflow: visible;
+    user-select: none;
+    // モバイルタップ時のブラウザ既定ハイライトやダブルタップ遅延を抑制
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition: transform 0.16s ease, background-color 0.2s ease, color 0.2s ease;
+
+  &:hover, &:focus-visible {
+    transform: translateY( -2px );
+  }
+  &:active {
+    transform: scale( 0.97 );
+  }
+  &.is-inverted {
+    border-color: $color-dark;
+    background-color: $color-bright;
+    color: $color-dark;
+  }
+  @include sp {
+    padding: 0.85rem 1.75rem;
+    font-size: 0.95rem;
+  }
+
+}//.particle-burst-link
+
+.label-textx {
+  position: relative;
+  z-index: 1;
+}
+
+// :global() ... JSの生成要素や appendChildの要素にもスタイル適用
+// Astroのカプセル化CSSにも考慮
+:global(.burst-particle) {
+  position: absolute;
+  z-index: 5;
+
+  // JSの生成<span>にインラインで与えたCSS変数 --size, --tx, --ty, --rot, --duration
+  width: var(--size, 8px);
+  height: var(--size, 8px);
+  margin-left: calc( var(--size, 8px) / -2 );// 中心への配置後にアニメーションキーフレームで --tx,ty,rotの適用
+  margin-top: clac( var(--size, 8px) / -2 );
+  background-color: $color-dark;
+  pointer-events: none;
+  animation: particle-explode var(--duration, 550ms) cubic-beizer( 0.16, 1, 0.3, 1) forwards;
+
+  .particle-burst-link.is-inverted & {
+    background-color: $color-bright;
+  }
+  &.is-circle {
+    border-radius: 50%;
+  }
+  &.is-square {
+    border-radius: 0;
+  }
+  // shape:triangle 正三角形に近い形でクリッピング
+  &.is-triangle {
+    clip-path: polygon(50% 6%, 6% 94%, 94% 94%);
+  }
+}// global .burst-particle
+
+@keyframes particle-explode {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  70% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--tx, 60px), var(--ty, -40px), 0) rotate(var(--rot, 120deg)) scale(0.25);
+  }
+}
+
+
