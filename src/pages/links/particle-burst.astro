@@ -1,6 +1,65 @@
 ---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import ParticleBurstLink from "@/components/links/ParticleBurstLink.astro";
+
+const titleVal = "Particle Burst Link";
+// "Particle Burst Link ーリンクを押すとバラバラに小さな要素を拡散させるー"
 
 ---
 
 <!--
  -->
+
+<BaseLayout title={titleVal + "ーリンクを押すとバラバラに小さな要素を拡散させるー"}>
+
+<div class="demo-container">
+
+<header class="demo-header">
+  <span class="category-tag">Links / 03</span>
+  <h1>{titleVal}</h1>
+  <p class="lead">
+    リンクをクリックした位置を起点に、丸・四角・三角の3タイプを指定してパーティクルを飛散させます。
+  </p>
+</header>
+
+<section class="showcase-section">
+  <h2>Particle Shapes (Circle / Square / Triangle)</h2>
+  <div class="showcase-grid">
+    <!-- Circle -->
+    <div class="specimen-card">
+      <ParticleBurstLink href="#burst-circle" label="CIRCLE BURST" shape="circle" />
+      <span class="specimen-meta">shape="circle"</span>
+    </div>
+    <!-- Square -->
+    <div class="specimen-card">
+      <ParticleBurstLink href="#burst-square" label="SQUARE BURST" shape="square" particleCount={24} />
+      <span class="specimen-meta">shape="square" / count:24</span>
+    </div>
+    <!-- Triangle -->
+    <div class="specimen-card is-dark-surface">
+      <ParticleBurstLink href="#burst-triangle" label="TRIANGLE BURST" shape="triangle" variant="inverted" spreadPx={110} />
+      <span class="specimen-meta">shape="triangle" / inverted</span>
+    </div>
+
+  </div><!-- .showcase-grid -->
+
+</section>
+
+<!-- 
+  ページ内の案内や遷移ブロックに組み込んだ例
+-->
+
+
+
+</div><!-- .demo-container -->
+
+</BaseLayout>
+
+
+<style lang="scss">
+@use '../../styles/variables' as *;
+
+
+
+
+</style>
