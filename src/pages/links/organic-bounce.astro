@@ -2,7 +2,7 @@
 // organic-bounce.astro
 
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import OrganicBounceLink from "@/components/OrganicBounceLink.astro";
+import OrganicBounceLink from "@/components/links/OrganicBounceLink.astro";
 
 // 実装方法 コード例
 const importCode = `import OrganicBouceLink from '../../components/OrganicBounceLink.astro';`;
@@ -154,6 +154,7 @@ const props = [
 
 
 <style lang="scss">
+  @use "../../styles/variables" as *;
   $font-display: 'Dela Gothic One', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
   $font-body: 'Zen Kaku Gothic New', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', Meiryo, sans-serif;
   $font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
@@ -168,7 +169,8 @@ const props = [
     --code-bg: #e2e4de;
 
     margin: 0;
-    background: var(--paper);
+    //background: var(--paper);
+    background: $color-bright;
     color: var(--ink);
     font-family: $font-body;
     font-size: 1rem;

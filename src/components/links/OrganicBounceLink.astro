@@ -1,6 +1,7 @@
 ---
 /**
 指定したラベル(テキスト)をGSAPを使用してアニメーションさせます。
+(操作対象リンクの文字は1文字ずつ<span>に分解)
 ため → 跳ね上がり → 着地 → ゆれ戻し(屈伸) の順に動きます。 
 
 時間差・高さ・傾き・潰れ具合・着地後のはずみ有無 をアニメーションのたびにランダムに行います。
@@ -20,24 +21,35 @@
   --obl-underline :下線色指定
   ※ コンポーネント読み込み側のページからスタイルを適用しずらいです
     <a>の中にテキスト以外の要素を入れると、文字分割せずにリンク全体を1つの塊扱いします
+
+[Customize]
+一定間隔で弾む演出が開始された後も、カーソルホバーで小さなバウンドアニメーションを実行します
+HOVER_INTENSITY : 演出中の2回目以降のカーソルホバー強度
+start() : 演出中のカーソルホバーでは 新しく react() を呼びます。
+react() : カーソルホバーで小さく弾む。いずれかの文字が演出でバウンド中の場合は何もしない。
+          → 動きの途中に割り込まない。割り込ませる場合は if (this.timeline.some(...)) retrun; を書き換えます。
+          ※ 一定間隔の演出が優先されます
 */
 
 import type { HTMLAttributes } from "astro/types";
-// type HTMLAttributes <a> の href を オミット(削除)。 以下のプロパティを追加定義
+// <a> タグが持てる属性(target, rel, aria-* など)の型一覧を import 
+// type HTMLAttributes <a> の href を 必須項目として上書き。 & 以下のプロパティを追加定義
 //interface Props extends Omit<HTMLAttributes<'a'>, 'href'> {
+// Props ... コンポーネントの受け取る引数型定義  extends で標準属性を所持したまま拡張する
 interface Props extends HTMLAttributes<'a'> {
   href: string;       // リンク先  *属性を必須化*
   repeatFor?: number; // 演出開始~終了までの間隔 秒
   repeatEvery?: number; // 演出~演出までのインターバル
   intensity?: number;   // アニメーションのバウンドの強さ
 }
-
+// 分割代入 const {...props} = Astro.props;
+//    値がない属性には初期値として定義値を適用する
 const {
   href,
   repeatFor = 20,
   repeatEvery = 8,
   intensity = 1,
-  class: className,
+  class: className,// class指定変数名を'className'として使用('class'のままでは使用できないため)
   ...attrs
  } = Astro.props;
 
@@ -57,33 +69,38 @@ const {
 
 <style lang="scss">
 //@use "@/styles/variables" as *;
-@use "../styles/variables" as *;
+@use "../../styles/variables" as *;
 
 :root {
+  /**
+   * カスタムプロパティ(変数)を親ページ側から渡すこともできます。
+   * 例 : <OrganicBounceLink style="--obl-color:red;">
+   */
   --obl-color: $color-bright;//文字色
   --obl-underline: 0.25em;//下線の太さ
 }
+
 .obl {
   color: var( --obl-color, currentcolor);// 変数カラーが適用できない時は親要素の指定を継承
   text-decoration: none;
 
   padding-block-end: 0.12em;
-  // 文字が inline-block に分割されると text-decoration が効かないため、背景で下線を描く
+  // 文字が inline-block に分割されると text-decoration が効かないため、背景で下線を描画
   background: linear-gradient(currentcolor, currentcolor) no-repeat 0 100% / 100%
-    var( --obl-underline, 0.07em);
-
+    var( --obl-underline, 0.07em);//下線の太さを変数から指定
+  // キーボード操作時(Tab)のフォーカス
   &:focus-visible {
     outline: 2px solid currentColor;
     outline-offset: 0.2em;
     border-radius: 2px;
   }
-  // スコープ外の要素へスタイル指定 ... 文字を分割した要素はスクリプトの実行時に生成されるので、コンポーネントスコープから外れるため、ここでは:globalを使用して指定
+  // Astroスコープ外の要素へスタイル指定 ... 文字を分割した要素はスクリプトの実行時に生成されるので、コンポーネントスコープから外れるため、ここでは:globalを使用して指定
   :global(.obl__word) {
     display: inline-block;
     white-space: nowrap;// 単語の途中での折り返しを抑制
   }
   :global(.obl__char) {
-    display: inline-block;// transformを適用させる
+    display: inline-block;// transformを適用させる(inline-block以外のinline-*要素はtransformできない)
     white-space: pre;// 自動折り返しを抑制
   }
 
@@ -91,29 +108,40 @@ const {
 
 </style>
 
+
 <script>
+// ※ Astroコンポーネントのscriptは1ページ中で何回使用していても、読み込みは1回だけです
+//   → 初期化 init 時には ページ内に存在する対象要素全て にイベント定義します
+
 import { gsap } from "gsap";
 
-const SELECTOR = 'a[data-organic-bounce]';
-const reduceMotion = window.matchMedia( '(prefers-reduce-motion: reduce)' );
+const SELECTOR = 'a[data-organic-bounce]';// 初期化対象セレクタ <a data-organic-bounce>
+const reduceMotion = window.matchMedia( '(prefers-reduce-motion: reduce)' );// reduce motionが有効の場合は動作させない true/false
+const HOVER_INTENSITY = 0.5;// 演出中の再カーソルホバー時のリアクション強度
 
-// アニメーションランダム係数の作成
+// アニメーションランダム係数の作成 関数 ================================
+// ランダム値生成  min以上 max未満 の少数 (ゆらぎ設定値)
 const rand = (min:number, max:number): number => min + Math.random() * (max-min);
+// data属性値を数値に変換する (※数値以外の場合は fallbackに指定した値を返す)
 const num = (value: string | undefined, fallback: number): number => {
   const n = Number(value);
   return value !== undefined && value !== '' && Number.isFinite(n) ? n : fallback;
 };
 
-
-const locale = document.documentElement.lang || undefined;
+// 文字列の分割 Utility ===========================================
+// Intl.Segmenter : ブラウザ標準機能  文章から単語や文字に切り出す
+//    - 日本語の単語区切り / マルチコード文字:絵文字/濁点にも対応
+// Intl.Segmenterを備えたブラウザかどうかを検証 hasSegmenter: boolean
+const locale = document.documentElement.lang || undefined;// <html lang>の値を取得
 const hasSegmenter = typeof Intl.Segmenter === 'function';
+// Intl.Segmenter装備時 new Intl.Segmenter() | 非装備時 null ... 非装備時は toWords / toGraphemes では直接テキストを分離させる処理にかける
 const wordSegmenter = hasSegmenter ? new Intl.Segmenter( locale, { granularity: 'word'}) : null;
 const graphemeSegmenter = hasSegmenter ? new Intl.Segmenter( locale, { granularity: 'grapheme'}) : null;
-
+// toWords ... 文章を単語/空白の配列にする  Ex."Organic Bounce" → ["Organic"," ","Bounce"] 
 const toWords = (text: string): string[] => wordSegmenter
   ? Array.from( wordSegmenter.segment(text), (s) => s.segment)
   : text.split(/(\s+)/).filter(Boolean);
-
+// toGraphemes ... 単語を1文字ずつの配列にする Ex."Organic" → ["O","r","g","a","n","i","c"]
 const toGraphemes = (text: string): string[] => graphemeSegmenter
   ? Array.from(graphemeSegmenter.segment(text), (s) => s.segment)
   : Array.from(text);
@@ -122,16 +150,17 @@ const toGraphemes = (text: string): string[] => graphemeSegmenter
 /******************
  * Class Design
  ******************/
+// 対象リンク1つにつき インスタンスを作成 ... 対象リンクごとに状態・タイマーを設定できる
 class OrganicBounce {
 
-private readonly el: HTMLAnchorElement;
-private readonly targets: HTMLElement[];
+private readonly el: HTMLAnchorElement;// 対象のリンク<a> AnchorElement
+private readonly targets: HTMLElement[];// 演出する要素のリスト 生成<span>
 private readonly repeatFor: number;// ms
 private readonly repeatEvery: number;// ms
 private readonly intensity: number;
-private readonly timers = new Set<number>();
-private timelines: gsap.core.Timeline[] = [];
-private active = false;
+private readonly timers = new Set<number>();// タイマーID ... 演出後の停止対象指定
+private timelines: gsap.core.Timeline[] = [];// 1文字ごとのアニメーションタイムライン
+private active = false;// 一定間隔演出の最中かどうか
 
 // Utility Methods ================================
 // method: テキストを 単語 > 文字 の入れ子に分割する -----
@@ -140,66 +169,73 @@ private split(): HTMLElement[] {
   const text = (el.textContent ?? '').trim();
   // テキスト以外の要素(アイコンなど)を含む場合は分割しない → リンク全体を1つの塊として判定する
   if (el.childElementCount > 0 || text === '') {
+    // <a>はデフォルト inline要素なのでtransformが適用されないため、inline-blockへ変更
     el.style.display = 'inline-block';
     return [el];
   }
-  // reader向け属性付与
+  // reader向け属性付与 ... 分割前の文章を aria-labelとして保持する
   if ( !el.hasAttribute('aria-label') ) el.setAttribute('aria-label', text);
-  const fragment = document.createDocumentFragment();
+  const fragment = document.createDocumentFragment();// 組み立てた要素をまとめて渡して描画を一度で完了させる
   const chars: HTMLElement[] = [];
-  // 分割結果のHTMLElementの生成
+  // 文字列分割結果のHTMLElementの生成
   for ( const word of toWords(text) ) {
-    if (/^\s+$/.test(word)) {
+    if (/^\s+$/.test(word)) {// スペースだけが残っているもの...はスペースのままfragmentへ追加(<span>にしない)
       fragment.append(' ');
       continue;
     }
-    const wordEl = document.createElement('span');
+    const wordEl = document.createElement('span');//単語の途中での改行を防ぐ要素 span.nowrap
     wordEl.className = 'obl__word';
     wordEl.setAttribute( 'aria-hidden', 'true');
-    // 文字ごとの要素生成
+    // 文字ごとの要素(動作付与対象)生成 １文字ずつspan化
     for ( const grapheme of toGraphemes(word) ) {
       const charEl = document.createElement('span');
       charEl.className = 'obl__char';
       charEl.textContent = grapheme;
       wordEl.append(charEl);
       chars.push(charEl);
-    }// for
+    }// for ( const grapheme
 
     fragment.append(wordEl);
-  }// for
+  }// for ( const word
 
-  el.replaceChildren(fragment);
+  el.replaceChildren(fragment);// 元のテキストと 演出用<span>[]を置き換え  el = this.el
   return chars;
 }// split()
-// method: 単発の演出実行 --------------------------
-private play(): void {
+
+// method: 単発の演出実行  実行のたびに乱数生成 > 毎回異なる動きになる --------------------------
+private play( intensity: number = this.intensity ): void {
   if ( reduceMotion.matches || !this.el.isConnected ) return;// モーション実行にブラウザ側から制限がないか検証
-  const fontSize = parseFloat( getComputedStyle(this.el).fontSize ) || 16;
+  const fontSize = parseFloat( getComputedStyle(this.el).fontSize ) || 16;// 大きい文字ほど高く弾む
   const count = this.targets.length;
-  const origin = Math.floor( rand(0, count) );// 波の起点 文字
+  // //// 乱数生成 ////
+  const origin = Math.floor( rand(0, count) );// 動きの波の起点 何文字目になるか
   const step = rand( 0.025, 0.07 );// 文字ごとの時間差
   const energy = rand( 0.8, 1.25 ) * this.intensity;// intensityを使用した演出強度値
   const side = Math.random() < 0.5 ? -1 : 1;// 傾きの偏り
 
-  this.timelines.forEach( (tl) => tl.kill() );// タイムライン kill
+  this.timelines.forEach( (tl) => tl.kill() );// タイムライン kill  前回のアニメーションの残りがあれば停止する
   gsap.set( this.targets, { clearProps: 'transform' });
+  // 文字ごとにタイムラインを作成する
   this.timelines = this.targets.map(
     (target, i) => {
-      const dist = Math.abs( i - origin );
-      const falloff = 1 / (1 + dist * 0.08);// 起点から離れるほど弱まる
-      const amp = fontSize * rand( 0.28, 0.55 ) * energy * falloff;
-      const squash = rand(0.1, 0.2) * Math.min(energy, 1.5);
-      const lean = side * rand(-3, 11) * energy;
-      const hop = Math.random() < 0.6 ? rand(0.2, 0.35) : 0;// 2回目以降の弾み強度
+      // //// 文字ごとの乱数生成 ////
+      const dist = Math.abs( i - origin );// 演出起点からの距離
+      const falloff = 1 / (1 + dist * 0.08);// 起点から離れるほど弱まる  弱い0...1強い
+      const amp = fontSize * rand( 0.28, 0.55 ) * energy * falloff;// 文字のジャンプ高 フォントサイズに依存 px
+      const squash = rand(0.1, 0.2) * Math.min(energy, 1.5);// 潰れ具合 limit 1.5
+      const lean = side * rand(-3, 11) * energy;// 傾き deg
+      const hop = Math.random() < 0.6 ? rand(0.2, 0.35) : 0;// 2回目以降の弾み強度  0は弾まない
       const tl = gsap.timeline({
-        delay: dist * step * rand(0.75, 1.25),
-        defaults: { transformOrigin: '50% 100%'},
+        delay: dist * step * rand(0.75, 1.25), // 距離dsit が大きい=起点から離れている 文字は遅れて始まる ... ウェーブ状の演出開始
+        defaults: { transformOrigin: '50% 100%'}, // 変形中心点設定  50% 100% 横:中央/縦:下端  弾力のある変形
         onComplete: () => {
+          // アニメーション完了時に gsapが生成したスタイルプロパティを削除する
           gsap.set( target, { clearProps: 'transform' });
         },
       });
+      // ＊ scaleX, scaleY の合計値を一定にすることで弾力のある動きにしています
       tl.to(
-        // ため(つぶれ)
+        // ため(縦つぶれ)
         target, {
           scaleX: 1 + squash,
           scaleY: 1 - squash,
@@ -207,26 +243,26 @@ private play(): void {
           ease: 'power2.out',
         }
       ).to(
-        // ジャンプモーション(伸び)
+        // ジャンプモーション(縦伸び)
         target, {
-          y: -amp,
+          y: -amp,// 上方向 = マイナス
           scaleX: 1 - squash * 0.5,
           scaleY: 1 + squash * 0.8,
           rotation: lean,
           duration: rand(0.2, 0.3),
-          ease: 'power1.out',
+          ease: 'power1.out',// 頂点で原則するease
         }
       ).to(
-        // 落下 → 着地(つぶれ)
+        // 落下 → 着地(縦つぶれ)
         target, {
           y:0,
           scaleX: 1 + squash * 0.9,
           scaleY: 1 - squash * 0.9,
           rotation: -lean * 0.4,
           duration: rand(0.16, 0.24),
-          ease: 'power2.in',
+          ease: 'power2.in',// 落下の加速っぽさ
         }
-      ).addLabel(
+      ).addLabel(//タイムラインへの目印付与  以降'land'に対して指定の付与が可能
         'land'
       ).to(
         // 着地後の揺れ戻し
@@ -239,7 +275,8 @@ private play(): void {
         },
         'land',
       );// tl  gsap.timeline()
-      if (hop > 0) {
+      // 着地で少し弾むかどうか
+      if (hop > 0) {// hopはランダム生成の結果0の(弾まない)場合がある
         tl.to(
           target, {
             y:-amp * hop,
@@ -282,6 +319,8 @@ private start(): void {
 }
 
 // method: カーソルが重なったとき ----------------------
+/** イベントハンドラをクラス内でアロー関数で定義することで、下記thisは常にアロー関数を内包するインスタンスを指す
+ *  → イベントのremoveをする際にこの関数(onPointerEnter)を指定できる  */
 private readonly onPointerEnter = (event: PointerEvent): void => {
   // タッチ操作での演出抑制
   if (event.pointerType === 'touch') return;
@@ -309,8 +348,9 @@ destroy(): void {
 // Constructor ================================
 constructor( el: HTMLAnchorElement ) {
   this.el = el;
+  // data属性(dataset)から設定値を取得する ミリ秒単位に修正
   this.repeatFor = Math.max( 0, num(el.dataset.repeatFor, 20) ) * 1000;
-  this.repeatEvery = Math.max( 0.5, num(el.dataset.repeatEvery, 8) ) * 1000;
+  this.repeatEvery = Math.max( 0.5, num(el.dataset.repeatEvery, 8) ) * 1000;// 0やマイナス値でループしてしまうので注意  高負荷
   this.intensity = Math.max( 0, num(el.dataset.intensity, 1) );
   this.targets = this.split();
 

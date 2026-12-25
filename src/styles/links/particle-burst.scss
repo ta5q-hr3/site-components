@@ -1,6 +1,7 @@
 @charset "UTF-8";
 
-@use '@/styles/variables' as *;
+//@use '@/styles/variables' as *;
+@use '../variables' as *;
 
 /*
 Particle Shape
@@ -67,12 +68,14 @@ triangle ... clip-path: plygon();
   height: var(--size, 8px);
   margin-left: calc( var(--size, 8px) / -2 );// 中心への配置後にアニメーションキーフレームで --tx,ty,rotの適用
   margin-top: clac( var(--size, 8px) / -2 );
-  background-color: $color-dark;
+//  background-color: $color-dark;
+    background-color: green;
   pointer-events: none;
   animation: particle-explode var(--duration, 550ms) cubic-beizer( 0.16, 1, 0.3, 1) forwards;
 
   .particle-burst-link.is-inverted & {
-    background-color: $color-bright;
+    //background-color: $color-bright;
+    background-color: yellow;
   }
   &.is-circle {
     border-radius: 50%;
@@ -84,20 +87,23 @@ triangle ... clip-path: plygon();
   &.is-triangle {
     clip-path: polygon(50% 6%, 6% 94%, 94% 94%);
   }
+
+  @keyframes particle-explode {
+    0% {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+    }
+    70% {
+      opacity: 0.95;
+    }
+    100% {
+      opacity: 0;
+      transform: translate3d(var(--tx, 60px), var(--ty, -40px), 0) rotate(var(--rot, 120deg)) scale(0.25);
+    }
+  }
+
 }// global .burst-particle
 
-@keyframes particle-explode {
-  0% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
-  }
-  70% {
-    opacity: 0.95;
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(var(--tx, 60px), var(--ty, -40px), 0) rotate(var(--rot, 120deg)) scale(0.25);
-  }
-}
+
 
 

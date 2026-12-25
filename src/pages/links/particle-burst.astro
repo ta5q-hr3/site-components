@@ -48,7 +48,23 @@ const titleVal = "Particle Burst Link";
 <!-- 
   ページ内の案内や遷移ブロックに組み込んだ例
 -->
-
+<section class="showcase-section" id="burst-circle">
+  <h2>Context Usage Example</h2>
+  <article class="usage-context" id="burst-square">
+    <div class="context-copy" id="burst-triangle">
+      <h3>Interactive Link Components</h3>
+      <p>
+        タップやクリックの瞬間に視覚的な手応えを与えるリンク演出です。ページ遷移やセクション移動のCTAとして組み込めます。
+      </p>
+    </div>
+    <ParticleBurstLink
+      href="/"
+      label="BACK TO INDEX"
+      shape="triangle"
+      particleCount={20}
+    />
+  </article>
+</section>
 
 
 </div><!-- .demo-container -->
@@ -59,7 +75,118 @@ const titleVal = "Particle Burst Link";
 <style lang="scss">
 @use '../../styles/variables' as *;
 
+.demo-container {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 4rem 2rem 6rem;
 
+  @include sp {
+    padding: 2.5rem 1.25rem 4rem;
+  }
+}
+
+.demo-header {
+  margin-bottom: 3.5rem;
+  border-bottom: 1.5px solid $color-dark;
+  padding-bottom: 2rem;
+
+  .category-tag {
+    display: inline-block;
+    border: 1px solid $color-dark;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+    padding: 0.25rem 0.6rem;
+  }
+
+  h1 {
+    font-size: 2.25rem;
+    line-height: 1.25;
+    margin-bottom: 0.75rem;
+
+    @include sp {
+      font-size: 1.65rem;
+    }
+  }
+
+  .lead {
+    font-size: 1rem;
+    opacity: 0.85;
+  }
+}// .demo-header
+
+.showcase-section {
+  margin-bottom: 3.5rem;
+
+  h2 {
+    font-size: 1.15rem;
+    margin-bottom: 1.25rem;
+    letter-spacing: 0.04em;
+  }
+}
+
+// 形状別（丸・四角・三角）の比較カードを並べるグリッド
+.showcase-grid {
+  display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1.5rem;
+}
+
+.specimen-card {
+  display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.35rem;
+  background-color: $color-bright;
+  border: 1.5px solid $color-dark;
+  padding: 2.5rem 1.5rem;
+  overflow: visible;// 領域(枠)外へ飛ぶパーティクルを可視化
+
+  // is-inverted の視認性を確認するための暗色サーフェス
+  &.is-dark-surface {
+    background-color: $color-dark;
+    color: $color-bright;
+  }
+
+  .specimen-meta {
+    font-size: 0.8rem;
+    opacity: 0.75;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+}//.specimen-card
+
+// CTAブロックに組み込んだ際のレイアウト例
+.usage-context {
+  display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2rem;
+  border: 1.5px solid $color-dark;
+  padding: 2.5rem;
+
+  @include sp {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 1.75rem;
+  }
+
+  .context-copy {
+    max-width: 540px;
+
+    h3 {
+      font-size: 1.35rem;
+      margin-bottom: 0.5rem;
+    }
+
+    p {
+      font-size: 0.95rem;
+      opacity: 0.85;
+    }
+  }
+}// .usage-context
 
 
 </style>
